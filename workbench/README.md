@@ -13,7 +13,9 @@ mkdir -p ~/.local/share/macvim-db
 sqlite3 ~/.local/share/macvim-db/sandbox.sqlite 'PRAGMA user_version;'
 ```
 
-- Space fo: open a project. `:q` closes the current file; `:qa` exits.
+- Space fo: open a project. Cmd-W or `:q` closes the current file; `:qa` exits.
+- Cmd-1 through Cmd-9 select numbered buffers. Cmd-P finds files; Cmd-Shift-F searches project text.
+- Cmd-L focuses the right-hand AI chat. Space ac toggles it. Enter sends a question with up to five prior turns; `/clear` resets the conversation. Chat does not attach source automatically.
 - Cmd-R / F5: run trusted code. Cmd-S interrupts a running job or saves when idle. F6 stops.
 - Space ff / fg / fw: find files, text or the current word. gd / gr: definition and references.
 - Space sg / sG: render local Java or Python calls in Chrome (focused / full). Press Enter in quickfix to visit a call. Static results can miss dynamic dispatch.

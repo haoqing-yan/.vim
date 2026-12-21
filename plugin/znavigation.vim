@@ -31,6 +31,8 @@ function! s:Search(word) abort
  if empty(pat) | return | endif
  call fzf#vim#grep('rg --no-heading --column --line-number --color=always --smart-case -F -- '.shellescape(pat).' '.shellescape(s:Root()),1,{},0)
 endfunction
+command! WorkFiles call <SID>Files()
+command! WorkSearch call <SID>Search('')
 command! -bang ServiceGraph call <SID>Calls(<bang>0)
 nnoremap <silent> <leader>sg :ServiceGraph<CR>
 nnoremap <silent> <leader>sG :ServiceGraph!<CR>
