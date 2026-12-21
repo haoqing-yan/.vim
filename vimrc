@@ -12,6 +12,10 @@ let maplocalleader = ' '
 let s:config_root = expand('<sfile>:p:h')
 let $PATH .= ';' . expand('$HOME/vimfiles/bin')
 execute 'source ' . fnameescape(s:config_root . '/plugin/llm.vim')
+execute 'source ' . fnameescape(s:config_root . '/plugin/aichat.vim')
+execute 'source ' . fnameescape(s:config_root . '/plugin/projectchanges.vim')
+execute 'source ' . fnameescape(s:config_root . '/plugin/closefile.vim')
+execute 'source ' . fnameescape(s:config_root . '/plugin/winworkkeys.vim')
 
 " Encoding and editor behavior
 set encoding=utf-8
@@ -67,6 +71,7 @@ call plug#begin('$HOME/vimfiles/plugged')
 Plug 'preservim/nerdtree'
 Plug 'Xuyuanp/nerdtree-git-plugin'
 Plug 'tiagofumo/vim-nerdtree-syntax-highlight'
+Plug 'ryanoasis/vim-devicons'
 Plug 'ctrlpvim/ctrlp.vim'
 Plug 'vim-airline/vim-airline'
 Plug 'vim-airline/vim-airline-themes'
@@ -164,9 +169,28 @@ let g:NERDTreeQuitOnOpen = 0
 let g:NERDTreeMinimalUI = 1
 let g:NERDTreeWinSize = 32
 let g:NERDTreeWinPos = 'left'
+let g:NERDTreeQuitOnOpen = 0
+let g:NERDTreeHijackNetrw = 0
 let g:NERDTreeDirArrowExpandable = '>'
 let g:NERDTreeDirArrowCollapsible = 'v'
 let g:NERDTreeAutoDeleteBuffer = 1
+" Different file types get different Nerd Font icons when vim-devicons is installed.
+let g:webdevicons_conceal_nerdtree_brackets = 1
+let g:webdevicons_enable_nerdtree = 1
+let g:webdevicons_enable_airline_statusline = 1
+execute 'source ' . fnameescape(s:config_root . '/plugin/fileicons.vim')
+execute 'source ' . fnameescape(s:config_root . '/plugin/treefolders.vim')
+
+function! VimConfigKeepTreeLeft() abort
+  if &filetype ==# 'nerdtree' && winnr() > 1
+    wincmd H
+  endif
+endfunction
+augroup nerdtree_layout
+  autocmd!
+  autocmd WinEnter * call VimConfigKeepTreeLeft()
+  autocmd BufWinEnter * if &filetype ==# 'nerdtree' | call VimConfigKeepTreeLeft() | endif
+augroup END
 
 " CtrlP
 let g:ctrlp_map = '<C-p>'
@@ -221,97 +245,6 @@ let g:EasyMotion_do_mapping = 0
 let g:sneak#label = 1
 
 " ============================================================
-" Recent Files
-" ============================================================
-let s:recent_file = expand('$HOME/vimfiles/recent-files.json')
-let g:recent_files = []
-
-function! g:LoadRecentFiles() abort
-  if filereadable(s:recent_file)
-    try
-      let g:recent_files = json_decode(join(readfile(s:recent_file), "\n"))
-    catch
-      let g:recent_files = []
-    endtry
-  endif
-  if type(g:recent_files) != v:t_list
-    let g:recent_files = []
-  endif
-endfunction
-
-function! g:SaveRecentFiles() abort
-  if !isdirectory(fnamemodify(s:recent_file, ':h'))
-    call mkdir(fnamemodify(s:recent_file, ':h'), 'p')
-  endif
-  call writefile([json_encode(g:recent_files)], s:recent_file)
-endfunction
-
-function! g:RecentOpen(index) abort
-  if a:index < 0 || a:index >= len(g:recent_files)
-    return
-  endif
-  let l:file = g:recent_files[a:index]
-  if filereadable(l:file)
-    execute 'edit ' . fnameescape(l:file)
-  else
-    echohl WarningMsg
-    echom 'Recent file no longer exists: ' . l:file
-    echohl None
-  endif
-endfunction
-
-function! g:RefreshRecentFilesMenu() abort
-  if !has('gui_running')
-    return
-  endif
-  menu <silent> File.Recent\ Files :RecentFiles<CR>
-endfunction
-
-function! g:AddRecentFile() abort
-  let l:file = expand('<afile>:p')
-  if empty(l:file) || !filereadable(l:file) || &buftype !=# ''
-    return
-  endif
-  call filter(g:recent_files, 'v:val !=# l:file')
-  call insert(g:recent_files, l:file)
-  if len(g:recent_files) > 20
-    call remove(g:recent_files, 20, -1)
-  endif
-  call g:SaveRecentFiles()
-  call g:RefreshRecentFilesMenu()
-endfunction
-
-command! RecentFiles call g:ShowRecentFiles()
-
-function! g:ShowRecentFiles() abort
-  call g:LoadRecentFiles()
-  if empty(g:recent_files)
-    echom 'No recent files.'
-    return
-  endif
-  let l:items = []
-  let l:index = 0
-  for l:file in g:recent_files
-    call add(l:items, printf('%2d  %s', l:index + 1, l:file))
-    let l:index += 1
-  endfor
-  call add(l:items, '')
-  call add(l:items, 'Enter a number to open, or press Enter to cancel:')
-  let l:choice = input(l:items)
-  if empty(l:choice)
-    return
-  endif
-  call g:RecentOpen(str2nr(l:choice) - 1)
-endfunction
-
-call g:LoadRecentFiles()
-call g:RefreshRecentFilesMenu()
-augroup recent_files
-  autocmd!
-  autocmd BufReadPost,BufNewFile * call g:AddRecentFile()
-augroup END
-
-" ============================================================
 " Open Folder - native Windows picker
 " ============================================================
 function! g:OpenFolderDialog() abort
@@ -340,6 +273,9 @@ function! g:OpenFolderDialog() abort
     echohl None
     return
   endif
+  if exists('*g:AddRecentFolder')
+    call g:AddRecentFolder(folder)
+  endif
   if winnr('$') > 1 || !empty(bufname('%')) || &modified || &buftype !=# ''
     tabnew
   endif
@@ -350,6 +286,9 @@ command! -nargs=? -complete=dir OpenFolder call g:OpenFolderDialog()
 if has('gui_running')
   menu <silent> File.Open\ Folder :OpenFolder<CR>
 endif
+
+" Recent files and folders are loaded as a standalone plugin.
+execute 'source ' . fnameescape(s:config_root . '/plugin/recent.vim')
 
 " ============================================================
 " Generic OpenAI-compatible LLM
@@ -380,6 +319,7 @@ nnoremap <silent> <C-p> :CtrlP<CR>
 nnoremap <silent> <leader>e :NERDTreeFind<CR>
 nnoremap <silent> <leader>fo :OpenFolder<CR>
 nnoremap <silent> <leader>fr :RecentFiles<CR>
+nnoremap <silent> <leader>fd :RecentFolders<CR>
 nnoremap <silent> <leader>tw :vertical resize 40<CR>
 nnoremap <silent> <leader>o :Vista!!<CR>
 if executable('fzf')
@@ -413,34 +353,9 @@ imap <C-Space> <Plug>(asyncomplete_force_refresh)
 imap <C-@> <Plug>(asyncomplete_force_refresh)
 
 " LSP and definition navigation
-function! VimConfigGoToDefinition() abort
-  for l:server in lsp#get_allowed_servers()
-    if lsp#get_server_status(l:server) ==# 'running'
-      call LspDefinition()
-      return
-    endif
-  endfor
-  let l:symbol = expand('<cword>')
-  if !empty(l:symbol) && !empty(taglist(l:symbol))
-    execute 'tag ' . l:symbol
-    return
-  endif
-  let l:file = expand('<cfile>')
-  if !empty(l:file) && (filereadable(l:file) || isdirectory(l:file))
-    execute 'edit ' . fnameescape(l:file)
-    return
-  endif
-  echohl WarningMsg
-  echom 'No language server is running for this file. For Java run :LspInstallServer eclipse-jdt-ls'
-  echohl None
-endfunction
-
-nnoremap <silent> gd :call VimConfigGoToDefinition()<CR>
-nnoremap <silent> <C-LeftMouse> :call VimConfigGoToDefinition()<CR>
-inoremap <silent> <C-LeftMouse> <C-o>:call VimConfigGoToDefinition()<CR>
+execute 'source ' . fnameescape(s:config_root . '/plugin/definition.vim')
 nnoremap <silent> gD :LspDeclaration<CR>
 nnoremap <silent> gi :LspImplementation<CR>
-nnoremap <silent> gr :LspReferences<CR>
 nnoremap <silent> gy :LspTypeDefinition<CR>
 nnoremap <silent> <leader>lh :LspHover<CR>
 nnoremap <silent> <leader>lr :LspRename<CR>
@@ -648,17 +563,23 @@ function! VimConfigOpenWorkbenchLayout() abort
     let l:root = fnamemodify(argv()[0], ':p')
     execute 'cd ' . fnameescape(l:root)
     enew
+    let g:NERDTreeWinPos = 'left'
     execute 'NERDTreeToggle ' . fnameescape(l:root)
+    wincmd H
     wincmd p
     return
   endif
   if argc() == 1 && filereadable(argv()[0])
     let l:file = fnamemodify(argv()[0], ':p')
     execute 'cd ' . fnameescape(fnamemodify(l:file, ':h'))
+    let g:NERDTreeWinPos = 'left'
     silent! NERDTreeFind
+    wincmd H
     wincmd p
     return
   endif
+  let g:NERDTreeWinPos = 'left'
   execute 'NERDTreeToggle ' . fnameescape(getcwd())
+  wincmd H
   wincmd p
 endfunction

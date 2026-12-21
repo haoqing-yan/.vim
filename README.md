@@ -23,9 +23,9 @@ vim +PlugInstall +qall
 :PlugClean
 ```
 
-项目搜索依赖 `ripgrep`（`rg`）。文件图标需要 Nerd Font；MacVim 默认使用
-`MesloLGS NF` 14 号字体。如果图标显示成方框，请安装 Nerd Font，或修改
-`vimrc` 中的 `guifont`。
+项目搜索依赖 `ripgrep`（`rg`）。文件图标由 `vim-devicons` 按文件类型提供，文件夹使用配置目录中的 XPM 图标。
+图标字体需要 Nerd Font；gVim 默认使用 `Consolas`，如果图标显示成方框，请安装
+Nerd Font 并在 `vimrc` 中把 `guifont` 改成对应字体。
 
 ## 按键约定
 

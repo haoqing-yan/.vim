@@ -7,7 +7,9 @@ function! s:Folder(path) abort
   let dir=fnamemodify(dir,':p')
   if winnr('$')>1 || !empty(bufname('%')) || &modified || &buftype!='' | tabnew | endif
   execute 'tcd '.fnameescape(dir)
+  let g:NERDTreeWinPos = 'left'
   execute 'NERDTree '.fnameescape(dir)
+  wincmd H
 endfunction
 command! -nargs=? -complete=dir OpenFolder call <SID>Folder(<q-args>)
 nnoremap <silent> <leader>fo :OpenFolder<CR>

@@ -1,6 +1,10 @@
 if has('nvim') || exists('g:loaded_local_workbench') | finish | endif
 let g:loaded_local_workbench=1
-let $PATH.=':/opt/homebrew/bin:'.expand('~/.sdkman/candidates/maven/current/bin').':'.expand('~/.nvm/versions/node/v24.18.0/bin')
+if has('win32')
+  let $PATH .= ';' . expand('$HOME/vimfiles/bin')
+else
+  let $PATH .= ':' . expand('~/.sdkman/candidates/maven/current/bin') . ':' . expand('~/.nvm/versions/node/v24.18.0/bin')
+endif
 let s:term=0
 function! s:Run(single) abort
   if &buftype!='' || empty(expand('%:p')) | echoerr '请先打开已保存的源文件' | return | endif
@@ -12,14 +16,18 @@ function! s:Run(single) abort
     let d=dir
     while 1
       if &ft=~# 'java\|kotlin\|^xml$\|groovy' && filereadable(d.'/pom.xml') && join(readfile(d.'/pom.xml')," ")=~'spring-boot'
-        let cmd=[executable(d.'/mvnw')? './mvnw':'mvn','spring-boot:run']
+        let l:mvn = has('win32') ? (filereadable(d . '/mvnw.cmd') ? d . '/mvnw.cmd' : 'mvn') : (executable(d . '/mvnw') ? './mvnw' : 'mvn')
+        let cmd=[l:mvn,'spring-boot:run']
       elseif &ft=~# 'java\|kotlin\|groovy' && (filereadable(d.'/build.gradle')||filereadable(d.'/build.gradle.kts'))
         let grad=filereadable(d.'/build.gradle')?d.'/build.gradle':d.'/build.gradle.kts'
-        if join(readfile(grad),' ')=~'org.springframework.boot' | let cmd=[executable(d.'/gradlew')?'./gradlew':'gradle','bootRun'] | endif
+        if join(readfile(grad),' ')=~'org.springframework.boot'
+          let l:gradle = has('win32') ? (filereadable(d . '/gradlew.bat') ? d . '/gradlew.bat' : 'gradle') : (executable(d . '/gradlew') ? './gradlew' : 'gradle')
+          let cmd=[l:gradle,'bootRun']
+        endif
       elseif &ft=~# 'javascript\|typescript\|vue\|json' && filereadable(d.'/package.json')
         let scripts=get(json_decode(join(readfile(d.'/package.json'),' ')),'scripts',{})
         for task in ['dev','start']
-          if has_key(scripts,task) | let cmd=['npm','run',task] | break | endif
+          if has_key(scripts,task) | let cmd=[has('win32') ? 'npm.cmd' : 'npm','run',task] | break | endif
         endfor
       endif
       if !empty(cmd) | let dir=d | break | endif
@@ -28,11 +36,12 @@ function! s:Run(single) abort
     endwhile
   endif
   if empty(cmd)
-    let exe=get({'java':'java','python':'python3','javascript':'node','sh':'bash','go':'go'},&ft,'')
+    let exe=get({'java':'java','python':has('win32') ? 'python' : 'python3','javascript':has('win32') ? 'node.exe' : 'node','sh':has('win32') ? 'bash.exe' : 'bash','go':'go'},&ft,'')
     if &ft=='python'
       let d=dir
       while d!=#expand('~') && d!=#fnamemodify(d,':h')
-        if executable(d.'/.venv/bin/python') | let exe=d.'/.venv/bin/python' | break | endif
+        let l:venv = has('win32') ? d . '/.venv/Scripts/python.exe' : d . '/.venv/bin/python'
+        if executable(l:venv) | let exe=l:venv | break | endif
         if isdirectory(d.'/.git') || filereadable(d.'/pyproject.toml') | break | endif
         let d=fnamemodify(d,':h')
       endwhile
