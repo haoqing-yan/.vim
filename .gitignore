@@ -25,3 +25,8 @@ plugged/
 /workbench/graph-tools/node_modules/
 /workbench/*.svg
 __pycache__/
+
+# Local secrets and machine-specific backups
+/llm-config.json
+/backups/
+/_vimrc
