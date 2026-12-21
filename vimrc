@@ -237,6 +237,8 @@ let g:lsp_diagnostics_enabled = 1
 let g:lsp_diagnostics_echo_cursor = 1
 let g:lsp_document_code_action_signs_enabled = 1
 let g:lsp_settings_filetype_java = ['eclipse-jdt-ls']
+execute 'source ' . fnameescape(s:config_root . '/plugin/maven.vim')
+execute 'source ' . fnameescape(s:config_root . '/plugin/idea.vim')
 
 " Language-specific settings
 let g:java_ignore_markdown = 1
@@ -348,9 +350,11 @@ nnoremap L $
 " Completion
 inoremap <expr> <Tab> pumvisible() ? "\<C-n>" : "\<Tab>"
 inoremap <expr> <S-Tab> pumvisible() ? "\<C-p>" : "\<C-h>"
-inoremap <expr> <CR> pumvisible() ? "\<C-y>" : "\<CR>"
+inoremap <expr> <CR> !pumvisible() ? "\<CR>" : (empty(v:completed_item) ? "\<C-e>\<CR>" : "\<C-y>")
 imap <C-Space> <Plug>(asyncomplete_force_refresh)
 imap <C-@> <Plug>(asyncomplete_force_refresh)
+" Alternative when the Windows input method intercepts Ctrl-Space.
+imap <M-/> <Plug>(asyncomplete_force_refresh)
 
 " LSP and definition navigation
 execute 'source ' . fnameescape(s:config_root . '/plugin/definition.vim')
@@ -403,10 +407,65 @@ nnoremap <C-l> <C-w>l
 " ============================================================
 " Helper functions
 " ============================================================
+" Offline suggestions for new files, including while a language server starts.
+" Keep this small: scanning :syntax list on the first keystroke can block Vim.
+let s:code_words = {
+      \ 'java': 'abstract assert boolean break byte case catch char class continue default do double else enum extends false final finally float for if implements import instanceof int interface long native new null package private protected public record return short static super switch synchronized this throw throws transient true try var void volatile while String StringBuilder System Object Integer Boolean List ArrayList Map HashMap Set HashSet Optional Stream Collections Arrays Exception Override',
+      \ 'python': 'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield self print range len enumerate isinstance str int float bool list dict tuple set zip map filter sorted open super',
+      \ 'javascript': 'async await break case catch class const continue default delete else export extends false finally for from function if import in instanceof let new null of return static super switch this throw true try typeof undefined var void while yield Array Boolean Date Error JSON Map Math Number Object Promise Set String console document window fetch setTimeout',
+      \ 'c': 'auto break case char const continue default do double else enum extern float for goto if inline int long register return short signed sizeof static struct switch typedef union unsigned void volatile while NULL size_t printf scanf malloc free',
+      \ 'go': 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var append bool byte cap close copy error false int len make new nil panic recover string true',
+      \ 'sql': 'SELECT DISTINCT FROM WHERE GROUP BY HAVING ORDER ASC DESC INSERT INTO VALUES UPDATE SET DELETE CREATE TABLE ALTER DROP INDEX JOIN INNER LEFT RIGHT OUTER ON AND OR NOT NULL AS LIKE BETWEEN EXISTS LIMIT OFFSET UNION ALL COUNT SUM AVG MAX MIN CASE WHEN THEN ELSE END',
+      \ }
+let s:code_words.cpp = s:code_words.c . ' bool catch class constexpr delete false friend namespace new noexcept nullptr operator override private protected public static_cast template this throw true try typename using virtual std string vector cout endl'
+let s:code_words.typescript = s:code_words.javascript . ' abstract any boolean declare enum implements interface keyof never number private protected public readonly string type unknown'
+let s:code_words.javascriptreact = s:code_words.javascript
+let s:code_words.typescriptreact = s:code_words.typescript
+
+function! s:CompleteCode(opt, ctx) abort
+  let prefix = matchstr(a:ctx.typed, '\k\+$')
+  if empty(prefix) || &buftype !=# '' || a:ctx.typed =~# '\%(\.\|->\|::\|/\)\k\+$'
+    return
+  endif
+  " Prefer the server's contextual suggestions once it provides completion.
+  if !empty(filter(copy(get(b:, 'asyncomplete_active_sources', [])), 'v:val =~# "^asyncomplete_lsp_"'))
+    return
+  endif
+  let words = split(s:code_words[a:ctx.filetype])
+  let items = map(words, {_, word -> {'word': word, 'menu': '[code]', 'icase': 1}})
+  call asyncomplete#complete(a:opt.name, a:ctx, a:ctx.col - strlen(prefix), items)
+endfunction
+
+" The buffer source also indexes the unfinished word under the cursor.
+" Don't make the first Tab select exactly what was just typed.
+function! s:FilterBufferWords(matches, startcol, base) abort
+  " Prefer typed Java symbols and full Maven coordinates over partial words.
+  if expand('%:t') ==? 'pom.xml' || (&ft ==# 'java' && index(get(b:, 'asyncomplete_active_sources', []), 'asyncomplete_lsp_eclipse-jdt-ls') >= 0)
+    return [[], []]
+  endif
+  let items = a:matches.items
+  if empty(a:base)
+    return [items, empty(items) ? [] : [a:startcol]]
+  endif
+  if get(g:, 'asyncomplete_matchfuzzy', 0) && exists('*matchfuzzy')
+    let items = matchfuzzy(items, a:base, {'key': 'word'})
+  else
+    let items = filter(copy(items), {_, item -> stridx(item.word, a:base) == 0})
+  endif
+  call filter(items, {_, item -> item.word !=# a:base})
+  return [items, empty(items) ? [] : [a:startcol]]
+endfunction
+
 augroup completion_settings
   autocmd!
+  autocmd User asyncomplete_setup call asyncomplete#register_source({
+        \ 'name': 'code', 'allowlist': keys(s:code_words), 'min_chars': 2,
+        \ 'completor': function('s:CompleteCode'),
+        \ })
   autocmd User asyncomplete_setup call asyncomplete#register_source(asyncomplete#sources#buffer#get_source_options({
         \ 'name': 'buffer',
+        \ 'min_chars': 2,
+        \ 'filter': function('s:FilterBufferWords'),
         \ 'allowlist': ['*'],
         \ 'completor': function('asyncomplete#sources#buffer#completor'),
         \ }))
