@@ -432,10 +432,6 @@ function! VimConfigOpenWorkbenchLayout() abort
     endif
 
     if argc() == 0
-        let l:root = getcwd()
-        enew
-        execute 'NERDTreeToggle' fnameescape(l:root)
-        wincmd p
         return
     endif
 
