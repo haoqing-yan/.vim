@@ -125,6 +125,11 @@ if filereadable(s:plug_path)
     Plug 'liuchengxu/vista.vim'
     Plug 'junegunn/fzf', { 'do': { -> fzf#install() } }
     Plug 'junegunn/fzf.vim'
+    for repo in ['tpope/vim-fugitive', 'rbong/vim-flog', 'tpope/vim-dadbod', 'kristijanhusak/vim-dadbod-ui']
+        if !isdirectory(expand('~/.vim/pack/workbench/start/') . fnamemodify(repo, ':t'))
+            call plug#(repo)
+        endif
+    endfor
     call plug#end()
 endif
 

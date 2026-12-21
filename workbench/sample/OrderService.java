@@ -1,0 +1,1 @@
+interface OrderService { void place(); }

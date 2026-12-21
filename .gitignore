@@ -18,3 +18,10 @@ tags
 # vim-plug generated files
 autoload/plug.vim
 plugged/
+/pack/workbench/start/
+/nvim.log
+/vimrc.before-folder-picker
+/workbench/.venv/
+/workbench/graph-tools/node_modules/
+/workbench/*.svg
+__pycache__/
